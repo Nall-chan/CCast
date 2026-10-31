@@ -85,6 +85,10 @@ Die Steuerung von nativen Android Apps auf diesen Geräten wird nur eingeschrän
 
 ### 2. Changelog
 
+**Version 0.51:**  
+
+- PHP-Befehl ergänzt um `CCAST_GetYouTubeScreenId` (Screen-ID der YouTube- bzw. YouTube-Music-App für die YouTube Lounge API, z.B. für das Modul YouTube Music Player)
+
 **Version 0.50:**  
 
 - PHP-Befehle ergänzt um:  

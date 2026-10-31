@@ -825,6 +825,30 @@ class ChromeCast extends IPSModuleStrict
         return $this->PlayYouTubeLounge($videoId, $listId, \Cast\YoutubeMusic\BASE_URL, \Cast\YoutubeMusic\LOUNGE_TOKEN_URL, \Cast\YoutubeMusic\THEME);
     }
 
+    /**
+     * Liefert die Screen-ID der YouTube- bzw. YouTube-Music-App für die YouTube Lounge API.
+     *
+     * Startet die App bei Bedarf. Die Screen-ID gilt nur, solange die App läuft; nach einem
+     * Neustart der App meldet das Gerät eine neue ID (mdxSessionStatus).
+     *
+     * @param bool $youTubeMusic true: YouTube Music, false: YouTube
+     * @return string|false Screen-ID oder false, wenn die App nicht gestartet werden konnte oder keine ID meldet
+     */
+    public function GetYouTubeScreenId(bool $youTubeMusic = true): string|false
+    {
+        $appId = $youTubeMusic ? \Cast\Apps::YOUTUBE_MUSIC : \Cast\Apps::YOUTUBE;
+        if ($this->ActualApp != $appId || $this->TransportId == '') {
+            if (!$this->LaunchApp($appId)) {
+                return false;
+            }
+        }
+        if (!$this->WaitForScreenId()) {
+            $this->ReportError($this->Translate('No screenId received from YouTube Receiver'));
+            return false;
+        }
+        return $this->ScreenId;
+    }
+
     public function LoadMediaURL(string $url, string $contentType, bool $isLive): bool
     {
         if ($this->ActualApp != \Cast\Apps::DEFAULT_MEDIA_RECEIVER || $this->TransportId == '') {
@@ -1193,18 +1217,26 @@ class ChromeCast extends IPSModuleStrict
         return true;
     }
 
-    private function PlayYouTubeLounge(string $videoId, string $listId, string $baseUrl, string $loungeTokenUrl, string $theme): bool
+    /**
+     * Wartet maximal 5 Sekunden, bis die YouTube-App ihre screenId gemeldet hat (mdxSessionStatus).
+     *
+     * @return bool
+     */
+    private function WaitForScreenId(): bool
     {
-        // Warten bis screenId empfangen wurde (maximal 5 Sekunden)
         $millis = microtime(true) + 5;
         do {
             if ($this->ScreenId !== '') {
-                break;
+                return true;
             }
             IPS_Sleep(100);
         } while ($millis > microtime(true));
+        return $this->ScreenId !== '';
+    }
 
-        if ($this->ScreenId === '') {
+    private function PlayYouTubeLounge(string $videoId, string $listId, string $baseUrl, string $loungeTokenUrl, string $theme): bool
+    {
+        if (!$this->WaitForScreenId()) {
             $this->ReportError($this->Translate('No screenId received from YouTube Receiver'));
             return false;
         }

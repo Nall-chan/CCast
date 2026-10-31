@@ -480,6 +480,30 @@ CCAST_PlayYouTubeMusic(12345, '', 'OLAK5uy_nVAYpLix-FGE4fa2fYfi5ZG1fdSgt3bMA');
 ---  
 
 ```php
+string CCAST_GetYouTubeScreenId(integer $InstanzID, bool $YouTubeMusic = true);
+```
+
+Liefert die Screen-ID der YouTube Music App (`$YouTubeMusic = true`) bzw. der YouTube App (`false`) auf dem Gerät. Läuft die App nicht, wird sie gestartet.  
+Die Screen-ID benötigen andere Module, welche die Wiedergabe über die YouTube Lounge API selbst steuern und deren Status auswerten (z.B. das Modul YouTube Music Player der Library [YouTubeMusic](https://github.com/Nall-chan/YouTubeMusic)). Für die reine Wiedergabe genügen `CCAST_PlayYouTube` und `CCAST_PlayYouTubeMusic`.  
+
+> [!NOTE]
+> Die Screen-ID gilt nur, solange die App läuft. Nach einem Neustart der App (z.B. durch einen App-Wechsel oder durch `CCAST_PlayYouTubeMusic` mit nur `ListId`) meldet das Gerät eine neue Screen-ID. Die Funktion muss dann erneut aufgerufen werden.
+
+**Rückgabewert:**  
+Die Screen-ID als Text (64 Zeichen, hexadezimal).  
+Läuft bereits die gewünschte App, wird die laufende Wiedergabe nicht verändert. Läuft eine andere App, wird diese beendet.  
+`false` mit Fehlermeldung, wenn die App nicht gestartet werden konnte oder innerhalb von 5 Sekunden keine Screen-ID meldet.  
+
+Beispiel:  
+
+```php
+// Screen-ID der YouTube Music App
+$ScreenId = CCAST_GetYouTubeScreenId(12345, true);
+```
+
+---  
+
+```php
 bool CCAST_LoadMediaQueue(integer $InstanzID, array $Items, bool $Repeat, integer $StartIndex, bool $Autoplay);
 ```
 
