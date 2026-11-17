@@ -379,18 +379,20 @@ class ChromeCast extends IPSModuleStrict
                 break;
             case IM_CHANGESTATUS:
                 if ($senderID == $this->InstanceID) {
-                    if ($this->StatusIsChanging) {
-                        $this->SendDebug('MessageSink', 'StatusIsChanging already locked', 0);
-                        return;
-                    }
-                    $this->StatusIsChanging = true;
-                    $this->SendDebug('MessageSink', 'StatusIsChanging now locked', 0);
+                    // Keine Prüfung auf StatusIsChanging: Die Sperre gehört zu IOChangeState, das den Status selbst setzt.
+                    // Mit der Prüfung wurde der eigene Statuswechsel verworfen (KeepAlive lief weiter, Watchdog startete nicht).
                     switch ($data[0]) {
                         case IS_ACTIVE:
                             // Nach dem Laden der Instanz setzt Symcon den Status vorab auf aktiv,
                             // ohne aktive Verbindung darf hier nichts gesendet werden. ApplyChanges setzt den korrekten Status.
                             if (!$this->HasActiveParent()) {
                                 $this->SendDebug('IM_CHANGESTATUS', 'active without active parent, ignored', 0);
+                                break;
+                            }
+                            // IOChangeState setzt IS_ACTIVE ohne Prüfung (Symcon setzt den Status beim Laden vorab auf aktiv),
+                            // eine zweite Meldung bei bereits eingerichteter Verbindung (KeepAlive läuft) ignorieren
+                            if ($this->GetTimerInterval(\Cast\Device\Timer::KEEP_ALIVE) > 0) {
+                                $this->SendDebug('IM_CHANGESTATUS', 'active, already connected, ignored', 0);
                                 break;
                             }
                             $this->SendDebug('IM_CHANGESTATUS', 'active', 0);
@@ -416,8 +418,6 @@ class ChromeCast extends IPSModuleStrict
                             $this->SetWatchdogTimer(true);
                             break;
                     }
-                    $this->SendDebug('MessageSink', 'StatusIsChanging now unlocked', 0);
-                    $this->StatusIsChanging = false;
                 }
                 break;
         }
@@ -1346,6 +1346,13 @@ class ChromeCast extends IPSModuleStrict
 
     private function SendPing(): bool
     {
+        // Ohne Verbindung ist der Ping überflüssig: Timer abschalten statt einen Fehler zu melden
+        if (!$this->HasActiveParent()) {
+            $this->SendDebug(__FUNCTION__, 'no active parent, KeepAlive stopped', 0);
+            $this->SetTimerInterval(\Cast\Device\Timer::KEEP_ALIVE, 0);
+            $this->SetWatchdogTimer(true);
+            return false;
+        }
         $payload = \Cast\Payload::MakePayload(\Cast\Commands::PING);
         $cMsg = new \Cast\CastMessage([$this->InstanceID, 'receiver-0', \Cast\Urn::HEARTBEAT_NAMESPACE, 0, $payload]);
         $result = $this->Send($cMsg);
